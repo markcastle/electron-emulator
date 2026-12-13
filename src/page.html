@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Acorn Electron · 32K emulator</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--green:#c2f28f;--sub:#b1b6b4;--rule:#424544;--mono:ui-monospace,'SF Mono',Menlo,monospace}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 43% 22%,#333735,#1b1d1d 63%,#141615);font:14px -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#f1f0e9;display:grid;align-items:center}
+main{width:min(952px,95vw,max(790px,108vh));margin:20px auto 24px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{border:1px solid #505452;background:linear-gradient(#414543,#343736);border-radius:7px;padding:9px 12px;cursor:pointer;font-weight:550;display:inline-flex;align-items:center;gap:7px;justify-content:center;box-shadow:0 2px 2px #0003;white-space:nowrap}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover,select:hover{filter:brightness(1.17)}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #adf789;outline-offset:2px}
+svg{height:17px;width:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+svg.logo{height:34px;width:30px;stroke:none;fill:var(--green)}
+header,.row,.spread,.controls,.actions{display:flex;align-items:center;gap:9px}
+header,.spread{justify-content:space-between}
+header{margin:0 2px 16px}
+h1{font-size:25px;letter-spacing:-1px;font-weight:600;margin:0}
+.tag,.label,small,.displaybar{font:11px var(--mono);letter-spacing:1.3px;text-transform:uppercase}
+.tag{color:var(--sub);padding-left:14px;margin-left:7px;border-left:1px solid #676c69;letter-spacing:1px}
+.light{border:none;background:transparent;box-shadow:none;color:#cccfc9}
+.green{background:var(--green);color:#20301c;border-color:#d4ffad}
+.top{display:grid;grid-template-columns:1.98fr 1fr;gap:18px;align-items:stretch}
+.monitor{display:flex;flex-direction:column;background:linear-gradient(135deg,#414442,#262827 65%);border:1px solid #555856;box-shadow:inset 0 2px 1px #fff1,0 5px 1px #111,0 12px 20px #0005;padding:14px 14px 0;border-radius:17px;justify-content:center}
+.tube{background:#010201;border-radius:11px;padding:11px 14px;box-shadow:inset 0 3px 7px #000,0 1px 1px #ffffff4a,0 -1px 2px #141515}
+.glass{position:relative;width:100%;aspect-ratio:4/3;background:#000;overflow:hidden;border-radius:3%/4%}
+canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.crt canvas{image-rendering:auto;filter:saturate(.89) brightness(1.12) blur(.25px)}
+.crt .glass:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 50%,#0003 50% 100%) 0 0/100% calc(100% / 256),radial-gradient(ellipse at 47% 39%,#fff0 56%,#0005),linear-gradient(150deg,#99bbdd17,transparent 50%);box-shadow:inset 0 0 20px #0006}
+.tube:fullscreen,.tube.expanded{display:grid;place-items:center;background:#080908;border-radius:0;position:fixed;inset:0;z-index:10}
+.tube:fullscreen .glass,.expanded .glass{width:min(96vw,126vh)}
+#leave{display:none;position:fixed;right:12px;bottom:12px;z-index:12}
+.expanded #leave,.tube:fullscreen #leave{display:flex}
+.displaybar{color:#c7c9c4;min-height:38px;padding:0 4px}
+.displaybar button{font:inherit;padding:5px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--green);box-shadow:0 0 7px #bafa8b7a}
+.paused{background:#ffc675;box-shadow:none}
+.panel{display:flex;flex-direction:column;justify-content:space-between;padding:4px 2px 0;gap:12px}
+section{border-bottom:1px solid var(--rule);padding:0 0 15px;display:grid;gap:12px}
+section:last-child{padding:0;border:0}
+.label{color:var(--sub)}
+#romName{font-size:18px;font-weight:550;letter-spacing:-.4px}
+.controls>*{flex:1;padding:9px 6px;min-width:0}
+select{appearance:auto;font:13px var(--mono);padding:7px 8px}
+#status{font:11px var(--mono);color:var(--green)}
+.deck{display:flex;align-items:center;gap:12px;background:#161918;border-radius:8px;box-shadow:inset 0 2px 4px #0008,0 1px 1px #fff2;padding:12px}
+.cass{width:62px;height:39px;flex-shrink:0;border:2px solid #989b91;border-radius:4px;display:grid;place-content:center;background:linear-gradient(#393c37 24%,#a7a998 24% 31%,transparent 31% 72%,#7f8378 72% 79%,#393c37 79%)}
+.cass div{border-radius:12px;background:#a7a998;display:flex;gap:16px;padding:2px}
+.cass i{border-radius:50%;border:3px dotted #252824;width:12px;height:12px}
+.spinning i{animation:spin 2s infinite linear}@keyframes spin{to{transform:rotate(1turn)}}
+#tapeName{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px}
+#tapePos{color:#acb0a5;font:12px var(--mono)}
+#tapeInfo{min-width:0;flex:1}
+section>div.row{justify-content:space-between}
+#tapeCommand[hidden],[hidden]{display:none!important}
+.keyboard{margin-top:23px;position:relative;border-radius:12px 12px 15px 15px;background:linear-gradient(105deg,#e4dfc9,#f1eddc 28%,#e7e2cc 78%,#d3cdb7);padding:0 4.1% 2%;box-shadow:inset 0 3px 1px #ffffff8c,inset 0 -3px 1px #b3ad9b,0 7px #a8a18e,0 9px #605d56,0 18px 24px #0008;container-type:inline-size;color:#242823;user-select:none}
+.strip{height:5.5cqw;background:linear-gradient(90deg,#fafbd23d 1px,transparent 1px) 50% 50%/1.6cqw 1.6cqw,linear-gradient(#fafbd23d 1px,transparent 1px) 50% 50%/1.6cqw 1.6cqw,linear-gradient(120deg,#55583a,#77795a);border:1px solid #929177;border-bottom:2px solid #ede6cc;padding:0 1.7%;display:flex;align-items:center;color:white;font-size:2.45cqw;font-weight:500;font-style:italic;letter-spacing:-.07em;line-height:1}
+.strip .logo{height:3cqw;width:2.6cqw;fill:#97d955;margin:0 .3cqw}
+.strip b{font-weight:600}
+#led{position:absolute;background:#634536;width:.8cqw;height:.8cqw;border-radius:50%;left:2.2%;top:44%;box-shadow:inset 0 1px 3px #171718}
+#led.on{background:#ff4927;box-shadow:0 0 7px #f31,inset 0 0 2px #871}
+.keys{padding:.22cqw;background:#35332b;box-shadow:0 0 0 1px #bdb59d,inset 0 2px 5px #14120f;border-radius:4px}
+.keyrow{height:5.45cqw;display:flex;gap:.24cqw;margin-bottom:.22cqw}
+.keyrow:last-child{margin:0}
+.key{touch-action:none;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;flex:1;padding:0;border:none;min-width:0;border-radius:.5cqw .5cqw .7cqw .7cqw;box-shadow:inset 1px 1px 2px #fff7,inset 0 -.22cqw .13cqw #766f5988,0 .15cqw .22cqw #080700ba;background:linear-gradient(110deg,#c4bda7,#e7e1cf 35%,#bcb5a1 84%,#99927e);font:500 2.05cqw/1.05 Arial;color:#302f2b}
+.key:before{content:'';position:absolute;inset:.16cqw .48cqw .78cqw;border-radius:.48cqw;background:linear-gradient(105deg,#fffdf2,#eee9d8 60%,#f9f6ea);box-shadow:0 1px 3px #81775d55}
+.key span,.key em{position:relative;top:-.36cqw}
+.key em{font:normal .9cqw/1 Arial;color:#8a521e;position:absolute;top:auto;bottom:.27cqw}
+.key.aux span{font:bold 1.12cqw Arial;white-space:pre;text-align:center}
+.key.pair span{font:500 1.65cqw/1.12 Arial;white-space:pre;text-align:center}
+.key.pressed,.key:active{transform:translateY(.3cqw);filter:brightness(.84)}
+.key:enabled:hover{filter:brightness(1.04)}
+.key.pressed:enabled:hover{filter:brightness(.85)}
+.keys:last-child{width:56%;margin:0 auto;border-radius:0 0 4px 4px}
+.keys:last-child .keyrow{height:4.7cqw}
+footer{margin:27px 3px 0;font:12px var(--mono);color:var(--sub)}
+dialog{width:min(456px,94vw);background:#262a28;color:#eeeee7;border:1px solid #575c58;border-radius:15px;padding:22px;box-shadow:0 18px 50px #0009;line-height:1.5}
+dialog::backdrop{background:#0b0d0bbf;backdrop-filter:blur(4px)}
+dialog h2{margin:0;letter-spacing:-.5px;font-size:22px}
+dialog p{color:#cecfca;margin:14px 0}
+dialog .green{width:100%}
+dialog .actions{margin-top:14px;flex-wrap:wrap}
+dialog a,code{color:var(--green)}
+dialog button{padding:8px 12px}
+dialog .light{padding:5px}
+textarea{resize:vertical;background:#121613;color:#e6efdd;border:1px solid #63695e;border-radius:7px;width:100%;padding:10px;font:14px/1.6 var(--mono)}
+input[type=file]{width:100%;margin:6px 0 12px;font-size:13px}
+input::file-selector-button{padding:6px 12px;border:0;border-radius:5px;margin-right:10px}
+summary{cursor:pointer;margin:14px 0}
+#notice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:13px 20px;border-radius:9px;background:#e9ecd9;color:#20241b;box-shadow:0 6px 16px #0005;z-index:15;max-width:95vw}
+.err{color:#ffbda1;overflow-wrap:anywhere}
+@media(max-width:890px){.top{gap:14px;grid-template-columns:1.9fr 1fr}.panel{gap:10px}section{gap:8px;padding-bottom:10px}.panel button{font-size:13px;padding:8px 6px}.tag{display:none}.monitor{padding:10px 10px 0}.deck{padding:9px}.tube{padding:8px}}
+@media(min-width:711px) and (max-height:830px){
+ main{width:min(94vw,max(728px,102vh));margin:10px auto 15px}header{margin-bottom:9px}
+ .top{grid-template-columns:1.9fr 1fr;gap:16px}.panel{gap:7px}section{gap:7px;padding-bottom:9px}.deck{padding:9px}
+ .monitor{padding:10px 10px 0}.tube{padding:7px 9px}.displaybar{min-height:31px}
+ .keyboard{margin-top:15px;padding-bottom:1.4%}.keyrow{height:5.15cqw}.strip{height:5cqw}.keys:last-child .keyrow{height:4.1cqw}
+ .panel button{font-size:13px;padding:7px 6px}footer{margin-top:19px}
+}
+@media(max-width:710px){main{width:min(570px,94vw);margin:12px auto}.top{display:contents}.panel{margin:23px 0 0}.keyboard{margin-top:14px}main{display:flex;flex-direction:column}.panel{order:3}footer{order:4}.row,.controls{gap:6px}header{margin:0 0 12px}h1{font-size:19px}header button{font-size:12px;padding:8px}.logo{max-width:21px}.caption{display:none}.displaybar{min-height:32px}footer{font-size:10px;margin-top:18px}.keyboard{padding:0 2% 2%}#led{left:.5%}.keyrow{height:7cqw}.keys:last-child .keyrow{height:6cqw}.key span{font-size:2.4cqw}.key.aux span{font-size:1.38cqw}.key em{font-size:1.1cqw}}
+#library{width:min(625px,95vw);padding:20px 22px 16px;max-height:94svh}
+.libshelf{display:flex;gap:5px;border-bottom:1px solid var(--rule);margin:12px 0;padding-bottom:9px}
+.libshelf button,#libBottom button{border:0;background:none;box-shadow:none;font-size:13px;padding:6px 10px;color:#d9ded6}
+.libshelf button[aria-pressed=true]{background:#46533d;color:var(--green)}
+.libshelf button:last-child{margin-left:auto}
+#library input[type=search],#url{background:#191c1a;padding:9px 12px;border:1px solid #575d55;border-radius:7px;min-width:0;flex:1;outline-color:var(--green)}
+#titles{margin:10px -6px 0 0;max-height:clamp(150px,46svh,465px);overflow:auto;padding-right:7px;scrollbar-color:#60685e #262a28}
+.entry{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.entry:last-child{border-bottom:none}
+.entry .detail{flex:1;min-width:0;line-height:1.4}
+.entry b{font-size:16px;font-weight:550}
+.entry p{font-size:13px;margin:3px 0;color:#d1d4cf}
+.entry .credit,.entry a{font-size:12px;color:var(--sub)}
+.entry a{text-underline-offset:3px}
+.entry button{color:var(--green);font-size:13px;min-width:78px}
+.entry .mark{height:42px;width:42px;background:#373f33;color:var(--green);display:grid;place-items:center;border-radius:9px}
+.mark svg{width:25px;height:25px}
+.entry .app{background:#324348;color:#a9e6ee}
+#libBottom{border-top:1px solid var(--rule);padding-top:9px;color:#c7cec3;font-size:13px}
+#libBottom input{accent-color:var(--green);margin-left:0}
+#libMsg{color:var(--green);overflow-wrap:anywhere}
+#libMsg.err{color:#ffbda1}
+#libMsg:not(:empty){margin-bottom:6px}
+#sessionNote{font-size:12px;color:var(--sub)}
+#return{padding:4px 0;white-space:normal;color:var(--green);font-size:13px}
+#romName{overflow-wrap:anywhere}
+#current{flex-wrap:wrap;gap:2px 10px}
+#hint{line-height:1.4}
+#openLink button{font-size:13px}
+@media(max-width:710px){
+ #help{font-size:0;gap:0;padding:5px}#catalogueButton,#rom{gap:4px}
+ #library{padding:15px}.entry{gap:9px}.libshelf button{padding:6px 7px}
+ .entry .mark{display:none}.entry button{min-width:auto;padding:7px 9px}
+ #titles{max-height:45svh}
+}
+@media(max-width:490px){h1{font-size:15px}header .row{gap:4px}#rom svg,#catalogueButton svg{display:none}#catalogueButton,#rom{padding:7px;font-size:11px}}
+@media(max-width:375px){header .logo{display:none}.libshelf button{font-size:12px;padding:5px}}
+
+#collectionInfo{font-size:12px;color:#cbd0c6;margin-top:10px}
+ .entry .personal{margin-left:6px;background:none;border:0;box-shadow:none;color:var(--green);padding:0;font-size:12px;min-width:auto;text-decoration:underline;text-underline-offset:3px}
+ #removeTape{display:block;margin:12px auto 0}#rememberTape{accent-color:var(--green)}
+ #attachMsg:empty{display:none}
+ .entry .classic{background:#453e2c;color:#f8d48f}
+ @media(max-width:490px){.libshelf button{padding:6px 5px;font-size:12px}.libshelf{gap:1px}.libshelf svg{display:none}#found{letter-spacing:0;font-size:10px}.entry button{padding:7px 5px;font-size:12px}.entry button svg{display:none}}
+ @media(max-width:350px){.libshelf{flex-wrap:wrap}}
+ </style>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="acorn" viewBox="0 0 30 34"><path d="M3 21Q4 6 15 2Q26 6 27 21ZM3 23H27Q26 30 17 30L16 33H14L13 30Q4 30 3 23"/></symbol>
+</defs></svg>
+<main>
+<header><div class="row"><svg class="logo"><use href="#acorn"/></svg><h1>Acorn Electron</h1><span class="tag">32K emulator</span></div>
+<div class="row"><button id="help" aria-label="Guide" class="light" data-icon="help">Guide</button><button id="catalogueButton" class="green" data-icon="books">Library</button><button id="rom" data-icon="power">Start BASIC</button></div></header>
+<div class="top">
+<div class="monitor crt" id="monitor">
+<div id="tube" class="tube"><div class="glass"><canvas id="screen" width="640" height="256" aria-label="Acorn Electron RGB output"></canvas></div><button id="leave" data-icon="expand">Exit</button></div>
+<div class="displaybar spread"><div class="row"><i class="dot" id="lamp"></i><span id="mode">Mode 2</span></div>
+<div class="row"><button class="light" id="scan" data-icon="screen">CRT on</button><button class="light" data-icon="expand" id="full" aria-label="Full screen"></button></div></div>
+</div>
+<aside class="panel">
+<section>
+<div class="spread"><span class="label">Machine</span><span id="status">Running</span></div>
+<div class="spread" id="current"><div id="romName">Demo ROM</div><button id="return" class="light" hidden>Back to BASIC</button></div>
+<div class="controls"><button id="pause" data-icon="pause">Pause</button><button id="reset" data-icon="reset">Break</button></div>
+<div class="spread"><button class="light" id="audio" data-icon="mute">Sound off</button><label>Speed &nbsp;<select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label></div>
+</section>
+<section>
+<div class="spread"><span class="label">Cassette</span><span class="label">UEF</span></div>
+<div class="deck"><div class="cass"><div><i></i><i></i></div></div><div id="tapeInfo"><div id="tapeName">No tape</div><div id="tapePos">00:00 / 00:00</div></div></div>
+<div class="controls"><button id="load" data-icon="open">Insert tape</button><button id="rewind" disabled data-icon="rewind">Rewind</button></div>
+<div class="controls" id="tapeCommand" hidden><button id="chain">CHAIN""</button><button id="star">*RUN</button><button id="eject" data-icon="eject" aria-label="Eject tape"></button></div>
+<input type="file" hidden id="tapeFile" accept=".uef,.gz">
+</section>
+<section>
+<div class="label">BBC BASIC</div>
+<div class="controls"><button id="type" data-icon="code">Type listing</button><button id="save" data-icon="save">Save UEF</button></div>
+</section>
+</aside>
+</div>
+<div class="keyboard">
+<div class="strip">acorn<svg class="logo"><use href="#acorn"/></svg><b>electron</b></div><i id="led"></i>
+<div class="keys" id="keys"></div><div class="keys" id="space"></div>
+</div>
+<footer class="spread"><span id="hint">Space changes the colours and plays a note.</span><span class="caption">F12 &nbsp; Break &nbsp;·&nbsp; Tab &nbsp; Func</span></footer>
+</main>
+<dialog id="library" aria-labelledby="libraryTitle">
+<div class="spread"><h2 id="libraryTitle">Software library</h2><button class="light close" aria-label="Close library" data-icon="close"></button></div>
+<div class="libshelf" id="tabs">
+<button aria-pressed="true">All</button><button aria-pressed="false">Classics</button><button aria-pressed="false">Games</button><button aria-pressed="false">Apps</button><button aria-pressed="false" data-icon="open">URL or file</button>
+</div>
+<div id="browse">
+<div class="spread"><input type="search" id="search" placeholder="Find a title or author" aria-label="Find a title or author" autofocus><span id="found" class="label"></span></div>
+<div id="collectionInfo" hidden>Run a published release or add your own Electron tape. Personal tapes stay in this browser.</div><div id="titles"></div>
+</div>
+<div id="import" hidden>
+<p>Use a direct HTTPS link to a UEF tape, plain BBC BASIC listing or ZIP containing one program. GitHub file links work too.</p>
+<form id="openLink" class="row">
+<input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://…" aria-label="Program URL" required>
+<button type="submit" data-icon="play">Load URL</button>
+</form>
+<p>Some sites block direct loading. Download the file from the source, then open it here.</p>
+<div class="row"><button id="pick" data-icon="open">Open local file</button><span class="label">UEF · GZ · BAS · ZIP</span></div>
+<input type="file" hidden id="softwareFile" accept=".uef,.gz,.bas,.basic,.txt,.zip">
+<p><label>Tape command &nbsp;<select id="command"><option value="auto">Auto</option><option>CHAIN""</option><option>*RUN</option><option>Insert only</option></select></label></p>
+<p>Browse more software at <a href="https://www.acornelectron.co.uk/c-library.html" target="_blank" rel="noopener noreferrer">Acorn Electron World</a> and <a href="https://github.com/bondandpollard/bbc-basic" target="_blank" rel="noopener noreferrer">the BBC BASIC archive</a>. Choose Electron-compatible tapes or listings you have permission to use.</p>
+</div>
+<div id="libBottom">
+<div id="libMsg" role="status"></div>
+<div class="spread"><label><input id="fastLoad" type="checkbox" checked> Fast tape loading</label><button class="light" id="clearCache">Clear downloads</button></div>
+<div id="sessionNote"></div>
+</div>
+</dialog>
+<dialog id="attachTape" aria-labelledby="attachTitle">
+ <div class="spread"><h2 id="attachTitle"></h2><button class="light close" aria-label="Close tape chooser" data-icon="close"></button></div>
+ <form id="attachForm">
+ <p id="attachInfo"></p>
+ <label>Electron cassette<input id="ownFile" type="file" required accept=".uef,.gz,.zip"></label>
+ <div class="spread"><label for="ownCommand">Load command</label><select id="ownCommand"><option value="auto">Auto</option><option>CHAIN""</option><option>*RUN</option></select></div>
+ <p><label><input type="checkbox" id="rememberTape" checked> Remember this tape in this browser</label></p>
+ <p class="err" role="alert" id="attachMsg"></p>
+ <button class="green" id="attachRun" data-icon="play" type="submit">Load and run</button>
+ <button class="light" id="removeTape" type="button" hidden>Forget saved tape</button>
+ </form>
+</dialog>
+<dialog id="firmware">
+<div id="waiting" role="status"></div>
+<div class="spread"><h2>System ROMs</h2><button class="light close" aria-label="Close" data-icon="close"></button></div>
+<p>Boot the original Electron OS 1.00 and BBC BASIC II. Starting a ROM clears RAM. Save your program first.</p>
+<button class="green" id="fetch" data-icon="power">Fetch ROMs &amp; boot BASIC</button>
+<p>Downloads two 16 KB images from <a href="https://github.com/dmcoles/elkjs" target="_blank" rel="noopener">ElkJS on GitHub</a> and verifies their checksums. Use ROMs you have the right to use.</p>
+<details id="local"><summary>Load your own ROM files</summary>
+<label>Electron OS (16 KB) or BASIC + OS (32 KB)<input id="os" type="file"></label>
+<label>BBC BASIC II (16 KB)<input id="basic" type="file"></label>
+<button id="boot">Boot local files</button>
+</details>
+<label><input id="remember" type="checkbox" checked> Remember ROMs in this browser</label>
+<p class="err" role="alert"></p>
+<div class="actions"><button id="demo">Boot demo</button><button id="forget">Clear saved ROMs</button></div>
+</dialog>
+<dialog id="listing">
+<div class="spread"><h2>Type a BASIC listing</h2><button class="light close" aria-label="Close" data-icon="close"></button></div>
+<p>At the BASIC prompt, send a listing through the keyboard. Use <code>NEW</code> first to clear an existing program. Escape stops typing.</p>
+<textarea id="source" rows="9" spellcheck="false" autocapitalize="characters">10 MODE 2
+20 FOR I=0 TO 720 STEP 3
+30 GCOL 0,1+I MOD 7
+40 MOVE 640,512
+50 DRAW 640+600*SIN(RAD(I)),512+480*COS(RAD(I))
+60 NEXT
+RUN</textarea>
+<p class="err" role="alert"></p>
+<button id="send" class="green" data-icon="play">Type into Electron</button>
+</dialog>
+<dialog id="guide">
+<div class="spread"><h2>Quick guide</h2><button class="light close" aria-label="Close" data-icon="close"></button></div>
+<p><b>Software library.</b> Pick a title and choose Run. On first launch you’ll need the Electron ROMs. Each title runs in a fresh machine. Back to BASIC restores the original machine, including its RAM and tape position. Switching titles replaces the current library program. Saving ROMs and downloaded catalogue titles depends on browser storage.</p>
+<p><b>Classics.</b> The Run button opens a release from its external source. For Chuckie Egg or Repton choose Add tape and select your own Electron UEF. Change tape lets you replace that file, change its launch command or remove the browser copy. Clear downloads affects online titles only. Use software you have permission to run.</p>
+<p><b>Other software.</b> Choose URL or file to load a tape or text listing. Auto selects CHAIN"" for a BASIC header or *RUN for machine code. If a loader fails, try the other command or uncheck fast loading. Fast mode shortens tape timings and accelerates the CPU while reading. BASIC listings use the ROM’s own tokeniser. Disk images and protected tape formats are unsupported.</p>
+<p><b>First boot.</b> The colourful screen is a demo ROM. Hold Space to change colours. Switch on sound to hear the tone. Choose <b>Start BASIC</b> to load the original firmware.</p>
+<p><b>Try BASIC.</b> At the <code>&gt;</code> prompt, enter <code>PRINT 6*7</code> and press Return. Use <b>Type listing</b> for a graphics example or paste text directly with ⌘V or Ctrl+V.</p>
+<p><b>Keyboard.</b> Use your keyboard or press the keys on screen. Tab is Func, End is Copy, Backspace is Delete and F12 is Break. Tap an on-screen modifier to latch it for one key. Func plus a letter enters its BASIC keyword. Shift + Func toggles Caps Lock. Shift and Ctrl select the first and second symbols on the arrow keys.</p>
+<p><b>Tapes.</b> Insert a UEF, then choose <code>CHAIN""</code> for BASIC or <code>*RUN</code> for machine code at the prompt. The OS controls playback. Rewind before retrying. Save UEF exports the current numbered BASIC program from &amp;0E00.</p>
+<p><b>Reset.</b> Break restarts the OS. Ctrl + Break resets the system. Choosing a ROM starts with clean RAM. F11 or the expand button toggles full screen.</p>
+<details><summary>Hardware and compatibility</summary>
+<p>This emulates the 32 KB Electron with NMOS 6502, paged BASIC, keyboard matrix, ULA interrupts, modes 0–6, RAM contention and single-channel sound. Timing, audio and raster effects are approximate. Standard 1200 baud UEF playback supports raw and gzip files. Special loaders, cassette recording through the OS, expansion hardware and disks are outside this version.</p>
+<p>The offline demo is original machine code. Use a genuine Electron OS image for BBC BASIC. If your browser cannot remember files opened locally, load the ROMs again next time.</p>
+<p>Hardware references include the <a target="_blank" rel="noopener" href="https://chrisacorns.computinghistory.org.uk/docs/Acorn/Manuals/Acorn_ElectronSM.pdf">Electron Service Manual</a> and <a target="_blank" rel="noopener" href="https://github.com/mamedev/mame/blob/master/src/mame/acorn/electron_ula.cpp">MAME’s ULA reference</a>. The CPU was checked with <a target="_blank" rel="noopener" href="https://github.com/Klaus2m5/6502_65C02_functional_tests">Klaus Dormann’s functional test</a>.</p>
+</details>
+</dialog>
+<div role="status" id="notice" hidden></div>
+<script>
+'use strict';
