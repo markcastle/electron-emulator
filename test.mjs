@@ -60,11 +60,57 @@ test('BASIC listings are numbered and HTML is rejected', () => {
 test('library entries have unique names and a valid loading method', () => {
   assert.equal(new Set(catalogue.map(item => item.title)).size, catalogue.length);
   for (const item of catalogue) {
-    assert.equal([item.url, item.builtIn, item.slot].filter(Boolean).length, 1, item.title);
+    assert.equal([item.url, item.builtIn].filter(Boolean).length, 1, item.title);
     if (item.url) {
       assert.equal(new URL(item.url).protocol, 'https:');
       assert.match(item.hash, /^[a-f0-9]{64}$/);
     }
     if (item.builtIn) new Tape(Buffer.from(item.builtIn, 'base64'), item.file);
+  }
+});
+
+test('Electron classics launch online and prefer an attached tape when present', async () => {
+  const library = readFileSync(new URL('./src/library.js', import.meta.url), 'utf8');
+  const store = new Map(), calls = [], controls = {};
+  const $ = id => controls[id] ??= {
+    children: [], checked: true, open: true, addEventListener() {}, querySelectorAll: () => [],
+    classList: { toggle() {} }, close() { this.open = false; }
+  };
+  const tape = makeTape(Uint8Array.of(13, 0, 10, 4, 13, 255), 'TEST');
+  const digest = Buffer.from(await crypto.subtle.digest('SHA-256', tape)).toString('hex');
+  const session = runInNewContext(source + '\n' + library +
+    '\n;({ catalogue, loadProgram, storePersonal, sessionTapes, pending: () => waiting })', {
+      $, Blob, crypto, atob, btoa, URL, Uint8Array, DataView, TextDecoder, TextEncoder,
+      setTimeout, clearTimeout, AbortController, demo: true, waiting: null, show() {},
+      hex: b => Buffer.from(b).toString('hex'),
+      localStorage: { getItem: k => store.get(k), setItem: (k,v) => store.set(k,v), removeItem: k => store.delete(k) },
+      fetch: async url => { calls.push(url.href); return new Response(tape); }
+    });
+  for (const [title, slot] of [['Chuckie Egg','chuckie-egg'], ['Repton','repton']]) {
+    const original = session.catalogue.find(i => i.title === title);
+    assert.equal(original.slot, slot);
+    assert.match(original.url, /\/electron\/uefarchive\/.+_E\.zip$/);
+    store.clear();
+    $('library').open = true;
+    // Mock downloads return our synthetic tape. Reject it against the real hash.
+    await session.loadProgram(original);
+    assert.equal(calls.pop(), original.url);
+    assert.equal($('library').open, true);
+    assert.match($('libMsg').textContent, /published file changed/);
+    assert.equal(store.size, 0);
+    const item = { ...original, hash: digest };
+    await session.loadProgram(item);
+    assert.equal(calls.pop(), item.url);
+    assert.equal($('library').open, false, $('libMsg').textContent);
+    assert.equal(session.pending().command, 'CHAIN""');
+    assert.match($('waiting').textContent, new RegExp(title));
+    session.storePersonal(item, tape, '*RUN', true);
+    session.sessionTapes.clear();
+    store.delete('electron.download.v1.' + digest);
+    $('library').open = true;
+    await session.loadProgram(item);
+    assert.equal(calls.length, 0);
+    assert.equal(session.pending().command, '*RUN');
+    assert.equal($('library').open, false, $('libMsg').textContent);
   }
 });

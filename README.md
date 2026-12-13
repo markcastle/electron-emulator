@@ -17,7 +17,8 @@ Open `dist/index.html` in a modern browser. The build runs offline checks first.
 - In the built-in demo, hold Space to change the palette and switch on sound to hear the note.
 - Choose **Start BASIC** and load Electron OS and BASIC II. At the prompt try `PRINT 6*7`.
 - Choose **Library** to run a program. **Back to BASIC** restores the suspended session. **URL or file** accepts HTTPS links, text listings, standard UEF tapes, gzipped tapes and ZIPs containing one program.
-- **Classics** includes personal tape slots for Chuckie Egg and Repton. Use **Add tape** to select your own Electron cassette image. Browser storage is separate for each site and device.
+- In **Library → Classics**, choose **Run** for Chuckie Egg or Repton. These entries use the Stairway to Hell [Chuckie Egg](https://www.stairwaytohell.com/electron/c.html) and [Repton](https://www.stairwaytohell.com/electron/r.html) Electron cassettes via the [JSBeeb archive mirror](https://github.com/mattgodbolt/jsbeeb/blob/main/tools/README-sth-mirror.md). Press S then 1 in Chuckie Egg, or wait for the Space prompt in Repton.
+- **Use my tape** overrides the online edition with a personal tape in this browser. Choose **Change tape → Forget saved tape** to restore the online edition. Clearing downloads leaves personal tapes alone.
 - F12 sends Break, Tab sends Func and End sends Copy. Shift + Func toggles Caps Lock. The on-screen keyboard also works with touch.
 
 The demo and Strings sample are included. Acorn firmware and third-party games are external. Use software you have permission to run. The browser can fetch ROMs and catalogue entries on request and checks the published files against stored SHA-256 values. Local tapes stay in the browser. If a host blocks direct loading, use a local file.

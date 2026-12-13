@@ -193,7 +193,7 @@ summary{cursor:pointer;margin:14px 0}
 </div>
 <div id="browse">
 <div class="spread"><input type="search" id="search" placeholder="Find a title or author" aria-label="Find a title or author" autofocus><span id="found" class="label"></span></div>
-<div id="collectionInfo" hidden>Run a published release or add your own Electron tape. Personal tapes stay in this browser.</div><div id="titles"></div>
+<div id="collectionInfo" hidden>Run loads the online edition unless you’ve selected a personal tape. Use software you have permission to play.</div><div id="titles"></div>
 </div>
 <div id="import" hidden>
 <p>Use a direct HTTPS link to a UEF tape, plain BBC BASIC listing or ZIP containing one program. GitHub file links work too.</p>
@@ -256,7 +256,7 @@ RUN</textarea>
 <dialog id="guide">
 <div class="spread"><h2>Quick guide</h2><button class="light close" aria-label="Close" data-icon="close"></button></div>
 <p><b>Software library.</b> Pick a title and choose Run. On first launch you’ll need the Electron ROMs. Each title runs in a fresh machine. Back to BASIC restores the original machine, including its RAM and tape position. Switching titles replaces the current library program. Saving ROMs and downloaded catalogue titles depends on browser storage.</p>
-<p><b>Classics.</b> The Run button opens a release from its external source. For Chuckie Egg or Repton choose Add tape and select your own Electron UEF. Change tape lets you replace that file, change its launch command or remove the browser copy. Clear downloads affects online titles only. Use software you have permission to run.</p>
+<p><b>Classics.</b> Choose Run to load a game. Chuckie Egg and Repton use the Stairway to Hell Electron tapes via the JSBeeb mirror. Choose Use my tape to play your own copy instead. To return to the online edition, choose Change tape and then Forget saved tape. Clear downloads affects online titles only. Use software you have permission to run.</p>
 <p><b>Other software.</b> Choose URL or file to load a tape or text listing. Auto selects CHAIN"" for a BASIC header or *RUN for machine code. If a loader fails, try the other command or uncheck fast loading. Fast mode shortens tape timings and accelerates the CPU while reading. BASIC listings use the ROM’s own tokeniser. Disk images and protected tape formats are unsupported.</p>
 <p><b>First boot.</b> The colourful screen is a demo ROM. Hold Space to change colours. Switch on sound to hear the tone. Choose <b>Start BASIC</b> to load the original firmware.</p>
 <p><b>Try BASIC.</b> At the <code>&gt;</code> prompt, enter <code>PRINT 6*7</code> and press Return. Use <b>Type listing</b> for a graphics example or paste text directly with ⌘V or Ctrl+V.</p>

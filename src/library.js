@@ -25,22 +25,18 @@ function drawLibrary(){
   if(item.source){
    const a=document.createElement('a');a.href=item.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.by;credit.append(a)
   }else credit.textContent=item.by;
-  credit.append(' · '+(item.file.endsWith('.uef')?'UEF tape':'BBC BASIC')+(cached(item)?' · Saved':''));
-  const personal=item.slot&&ownTape(item);
+  const personal=ownTape(item);
+  credit.append(' · '+(item.file.endsWith('.uef')?'UEF tape':'BBC BASIC')+(personal?' · Local':cached(item)?' · Saved':''));
   if(item.slot){
-   credit.append(personal?' · Local':' · Your copy');
-   if(personal){
-    const replace=document.createElement('button');replace.className='personal';replace.textContent='Change tape';
-    replace.setAttribute('aria-label','Change tape for '+item.title);replace.onclick=()=>changeTape(item);credit.append(replace)
-   }
+   const replace=document.createElement('button');replace.className='personal';
+   replace.textContent=personal?'Change tape':'Use my tape';
+   replace.disabled=!!loadRequest;
+   replace.setAttribute('aria-label',replace.textContent+' for '+item.title);replace.onclick=()=>changeTape(item);credit.append(replace)
   }
   info.append(title,p,credit);
   const button=document.createElement('button');label(button,'play','Run');
   button.setAttribute('aria-label','Run '+item.title);button.disabled=!!loadRequest;
-  if(item.slot&&!personal){
-   label(button,'open','Add tape');button.setAttribute('aria-label','Add tape for '+item.title);
-   button.onclick=()=>changeTape(item)
-  }else button.onclick=()=>loadProgram(item);
+  button.onclick=()=>loadProgram(item);
   entry.append(mark,info,button);list.append(entry)
  }
  $('sessionNote').textContent=loaded?'Starting another title replaces this one. Your original BASIC session stays available.':demo?'The first launch will ask you to load the Electron ROMs.':'Your current session is kept in memory until you return to BASIC or close this page.'
@@ -93,7 +89,8 @@ async function download(url,signal){
  return limited(response.body,8e6)
 }
 async function obtain(item,signal){
- if(item.slot)return unpack64(ownTape(item).payload);
+ const personal=ownTape(item);
+ if(personal)return unpack64(personal.payload);
  if(item.builtIn)return unpack64(item.builtIn);
  if(item.local){
   if(item.local.size>8e6)throw Error('Choose a file under 8 MB.');
@@ -161,7 +158,7 @@ function busy(on){
 async function loadProgram(item,custom=false){
  if(loadRequest)return;
  const controller=loadRequest=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
- const fast=$('fastLoad').checked,command=custom?$('command').value:item.slot?ownTape(item).command:item.command||'auto';
+ const fast=$('fastLoad').checked,command=custom?$('command').value:ownTape(item)?.command||item.command||'auto';
  busy(true);report('Opening '+item.title+'…');
  try{
   const b=await obtain(item,controller.signal);
