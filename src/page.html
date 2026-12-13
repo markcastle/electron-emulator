@@ -161,7 +161,20 @@ summary{cursor:pointer;margin:14px 0}
  #pageNumber{font-family:var(--mono);text-align:center;white-space:pre}
  .libshelf{flex-wrap:wrap}
  @media(max-width:510px){#library{padding:13px}.libshelf button{padding:6px 4px;font-size:12px}.libshelf{gap:1px}#library input[type=search]{font-size:13px;padding:8px}#archiveFilter{max-width:30%;padding:4px}#pager button{padding:6px;font-size:11px}.editions{width:100%}#titles{max-height:40svh}}
- </style>
+ 
+#prism{letter-spacing:1px;gap:7px;color:#fff;font-weight:600;padding:5px 8px}
+#prism:before{content:'';width:19px;height:11px;transform:skew(-20deg);background:linear-gradient(90deg,#50edff 25%,transparent 25% 37%,#f77adf 37% 63%,transparent 63% 75%,#ffe275 75%)}
+#prism:hover{background:#ffffff12}
+#sceneCard{border:0;padding:0;gap:12px}
+#sceneCard h2{font-size:21px;letter-spacing:-.6px;margin:0}
+#sceneCard p{margin:0;line-height:1.5;color:#c6ceca}
+#sceneCard .label{color:var(--green)}
+#sceneBar{height:3px;background:#484d4b}
+#sceneBar i{display:block;background:var(--green);height:100%;transform-origin:left}
+#sceneInfo{min-height:6em}
+#sceneCard small{line-height:1.6;letter-spacing:.6px;color:var(--sub)}
+@media(max-width:420px){#prism{font-size:10px;letter-spacing:.2px;padding:4px 1px}.displaybar .row{gap:4px}.displaybar{font-size:10px}}
+</style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
 <symbol id="acorn" viewBox="0 0 30 34"><path d="M3 21Q4 6 15 2Q26 6 27 21ZM3 23H27Q26 30 17 30L16 33H14L13 30Q4 30 3 23"/></symbol>
 </defs></svg>
@@ -172,6 +185,7 @@ summary{cursor:pointer;margin:14px 0}
 <div class="monitor crt" id="monitor">
 <div id="tube" class="tube"><div class="glass"><canvas id="screen" width="640" height="256" aria-label="Acorn Electron RGB output"></canvas></div><button id="leave" data-icon="expand">Exit</button></div>
 <div class="displaybar spread"><div class="row"><i class="dot" id="lamp"></i><span id="mode">Mode 2</span></div>
+<button id="prism" class="light" title="Play a seven-scene 6502 demo with animated patterns">Play PRISM</button>
 <div class="row"><button class="light" id="scan" data-icon="screen">CRT on</button><button class="light" data-icon="expand" id="full" aria-label="Full screen"></button></div></div>
 </div>
 <aside class="panel">
@@ -181,7 +195,15 @@ summary{cursor:pointer;margin:14px 0}
 <div class="controls"><button id="pause" data-icon="pause">Pause</button><button id="reset" data-icon="reset">Break</button></div>
 <div class="spread"><button class="light" id="audio" data-icon="mute">Sound off</button><label>Speed &nbsp;<select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label></div>
 </section>
-<section>
+<section id="sceneCard" hidden>
+<div class="spread"><span class="label" id="sceneNumber"></span><span class="label">6502 · 32K</span></div>
+<div id="sceneBar"><i></i></div>
+<h2 id="sceneName"></h2>
+<p id="sceneInfo"></p>
+<button id="nextScene" class="green" data-icon="play">Next scene</button>
+<small id="sceneTip">Space to skip · Break to restart</small>
+</section>
+<section id="deckPanel">
 <div class="spread"><span id="mediaType" class="label">Cassette</span><span id="mediaFormat" class="label">UEF</span></div>
 <div class="deck"><div class="cass"><div><i></i><i></i></div></div><div id="tapeInfo"><div id="tapeName">No tape</div><div id="tapePos">00:00 / 00:00</div></div></div>
 <div class="controls"><button id="load" data-icon="open">Insert tape</button><button id="rewind" disabled data-icon="rewind">Rewind</button></div>
@@ -189,7 +211,7 @@ summary{cursor:pointer;margin:14px 0}
 <div class="controls" id="tapeCommand" hidden><button id="chain">CHAIN""</button><button id="star">*RUN</button><button id="eject" data-icon="eject" aria-label="Eject tape"></button></div>
 <input type="file" hidden id="tapeFile" accept=".uef,.gz">
 </section>
-<section>
+<section id="basicPanel">
 <div class="label">BBC BASIC</div>
 <div class="controls"><button id="type" data-icon="code">Type listing</button><button id="save" data-icon="save">Save UEF</button></div>
 </section>
@@ -275,6 +297,7 @@ RUN</textarea>
 <p><b>Archive.</b> Browse the Stairway to Hell Electron collection. Search by game, publisher or part, or jump through the alphabet with the page selector. Choose a release or a side from the list under its title. Run fetches just that ZIP from the JSBeeb mirror. Try another edition or turn off fast loading if a loader stalls. Tape contents starts a fresh machine at a chosen file. Some files are data for the main game. Disc support covers common read-only filing calls. Some titles need additional hardware.</p>
 <p><b>Classics.</b> Choose Run to load a game. Chuckie Egg and Repton use the Stairway to Hell Electron tapes via the JSBeeb mirror. Choose Use my tape to play your own copy instead. To return to the online edition, choose Change tape and then Forget saved tape. Clear downloads affects online titles only. Use software you have permission to run.</p>
 <p><b>Other software.</b> Choose URL or file to load a tape, disc or text listing. Auto selects CHAIN"" for a BASIC header or *RUN for machine code. If a loader fails, try the other command or uncheck fast loading. Fast mode shortens tape timings and accelerates the CPU while reading. BASIC listings use the ROM’s own tokeniser. Disk images and protected tape formats are unsupported.</p>
+<p><b>PRISM.</b> Choose Play PRISM below the screen for a looping seven-scene demo with rapidly changing patterns. Turn on sound for the original one-channel score. Space skips a scene, Break restarts the show and Exit PRISM restores your session. The original demo remains available under System ROMs or Start BASIC → Boot demo.</p>
 <p><b>First boot.</b> The colourful screen is a demo ROM. Hold Space to change colours. Switch on sound to hear the tone. Choose <b>Start BASIC</b> to load the original firmware.</p>
 <p><b>Try BASIC.</b> At the <code>&gt;</code> prompt, enter <code>PRINT 6*7</code> and press Return. Use <b>Type listing</b> for a graphics example or paste text directly with ⌘V or Ctrl+V.</p>
 <p><b>Keyboard.</b> Use your keyboard or press the keys on screen. Tab is Func, End is Copy, Backspace is Delete and F12 is Break. Tap an on-screen modifier to latch it for one key. Func plus a letter enters its BASIC keyword. Shift + Func toggles Caps Lock. Shift and Ctrl select the first and second symbols on the arrow keys.</p>

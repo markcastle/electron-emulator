@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-const source = ['cpu', 'hardware', 'tape', 'demo', 'fast', 'catalogue', 'classics', 'games', 'extras', 'archive', 'disc']
+const source = ['cpu', 'hardware', 'tape', 'demo', 'prism', 'fast', 'catalogue', 'classics', 'games', 'extras', 'archive', 'disc']
   .map(name => readFileSync(new URL('./src/' + name + '.js', import.meta.url), 'utf8')).join('\n');
-const { CPU, Electron, Tape, demoRoms, makeTape, catalogue, listingLines } = runInNewContext(
-  source + '\n;({ CPU, Electron, Tape, demoRoms, makeTape, catalogue, listingLines })',
+const { CPU, Electron, Tape, demoRoms, prismRoms, makeTape, catalogue, listingLines } = runInNewContext(
+  source + '\n;({ CPU, Electron, Tape, demoRoms, prismRoms, makeTape, catalogue, listingLines })',
   { TextDecoder, TextEncoder, Uint8Array, DataView }
 );
 
@@ -183,4 +183,45 @@ test('boot a synthetic DFS disc, read its file through OSFILE and reject a bad e
   assert.equal(Buffer.from(e.ram.slice(0x600,0x605)).toString(), 'HELLO');
   bytes[16+263] = 8;
   assert.throws(() => archive.gameDisc(bytes, 'bad.ssd'));
+});
+
+test('PRISM boots in Mode 2 and the caption begins with a bitmap A', () => {
+  const {os,basic} = prismRoms();
+  assert.equal(os.length,16384);
+  assert.equal(basic.length,16384);
+  const e = new Electron(os,basic);
+  for (let n=0;n<28;n++) e.frame();
+  assert.equal(e.mode,2);
+  const glyph = Array.from({length:7},(_,y) =>
+    Array.from({length:5},(_,x) =>
+      e.pixels[(231+y*2)*640+(19+x)*4] === 0xffffffff ? '#' : '.').join(''));
+  assert.deepEqual(glyph,['.###.','#...#','#...#','#####','#...#','#...#','#...#']);
+});
+
+test('PRISM plays seven moving scenes, changes pitch and wraps on Space', () => {
+  const {os,basic} = prismRoms();
+  const e = new Electron(os,basic), notes = new Set();
+  for (let scene=0;scene<7;scene++) {
+    for (let n=0;n<36;n++) {
+      e.frame();
+      if ((e.reg[7]&6)===2) notes.add(e.reg[6]);
+    }
+    assert.equal(e.ram[2],scene);
+    assert.equal(e.ram[5],0);
+    assert.equal(e.mode,2);
+    assert.ok(e.pixels.some(c=>c!==0xff000000));
+    const old = e.pixels.slice();
+    for (let n=0;n<13;n++) e.frame();
+    assert.ok(old.some((c,i)=>c!==e.pixels[i]),'Motion in scene '+scene);
+    e.key('Space',true);
+    for(let n=0;n<8;n++) e.frame();
+    e.key('Space',false);
+    assert.equal(e.cpu.stop,false);
+  }
+  assert.equal(e.ram[2],0);
+  assert.ok(notes.size>10);
+  e.cpu.reset();
+  for(let n=0;n<30;n++) e.frame();
+  assert.equal(e.ram[2],0);
+  assert.equal(e.ram[5],0);
 });

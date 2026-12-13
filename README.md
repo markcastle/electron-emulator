@@ -23,6 +23,24 @@ Open `dist/index.html` in a modern browser. The build runs offline checks first.
 
 The demo and Strings sample are included. Acorn firmware and third-party games are external. Use software you have permission to run. The browser can fetch ROMs and catalogue entries on request and checks the published files against stored SHA-256 values. Local tapes stay in the browser. If a host blocks direct loading, use a local file.
 
+## PRISM
+
+[Play the demo](https://acorn-electron.pages.dev/#prism) or choose **Play PRISM** below the display. It runs offline. The original power-on demo is unchanged. PRISM contains rapidly changing patterns. Sound is optional. Space or **Next scene** skips ahead, Break restarts the show and **Exit PRISM** restores the suspended machine, tape and speed.
+
+The assembler in `src/prism.js` builds two 16 KB images, one for the paged ROM at &8000 and one for the OS socket at &C000. All seven scenes run in Mode 2. The CPU handles screen decompression, drawing, keyboard scanning and the single-channel score. A display-end interrupt plays the music even when a new scene is unpacking. Each scene lasts 512 video frames plus setup time.
+
+| Scene | Technique |
+| --- | --- |
+| Ringrise | Timed palette changes behind a compressed title picture |
+| Slipstream | Mirrored tunnel with animated depth bands |
+| Double helix | Sine lookup tables and a ring of old point addresses |
+| Plasma | A new palette every two scanlines |
+| Midnight run | Shared colour cycles for windows, reflections and road stripes |
+| Afterimage | Twelve line segments per cube with four overlapping bitplanes |
+| World tour | Rotating checks and a sine scroller built from shifted glyph columns |
+
+The production targets this emulator. Raster alignment and audio on a physical Electron are unverified. The demo replaces both firmware images and is not a BASIC program or a sideways ROM extension.
+
 ## Stairway to Hell
 
 **Library → Archive** groups 958 external ZIPs into 758 entries. Set the filter to **Games** for 600 titles and compilations. Search by title, publisher or program inside a collection, then select an edition and press **Run**. For example, searching for Manic Mole selects it within Triple Decker 1. **Tape contents** starts a fresh machine at a named file. Data blocks may require the original program.

@@ -6,7 +6,7 @@ const root = new URL('./', import.meta.url);
 execFileSync(process.execPath, ['--test', 'test.mjs'], { cwd: root, stdio: 'inherit' });
 
 const read = (name) => readFileSync(new URL('src/' + name, root), 'utf8');
-const modules = ['cpu', 'hardware', 'tape', 'demo', 'fast', 'catalogue', 'classics', 'games', 'extras', 'archive', 'disc', 'ui', 'library'];
+const modules = ['cpu', 'hardware', 'tape', 'demo', 'prism', 'fast', 'catalogue', 'classics', 'games', 'extras', 'archive', 'disc', 'ui', 'library'];
 const code = modules.map(name => read(name + '.js')).join('');
 new Script("'use strict';\n" + code);
 if (/<\/script\b/i.test(code)) throw Error('Unexpected closing script tag in source');

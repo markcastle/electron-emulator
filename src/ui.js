@@ -16,7 +16,16 @@ function label(el,icon,str){
  el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[icon]+'"/></svg>';el.append(str)
 }
 document.querySelectorAll('[data-icon]').forEach(el=>label(el,el.dataset.icon,el.textContent));
-let savedSession=null,loaded=null,waiting=null;
+let savedSession=null,loaded=null,waiting=null,prismSession=null;
+const prismScenes=[
+ ['Ringrise','The planet and chrome logo share one bitmap. Timed palette changes paint bands of light behind the rings as the stars and sea shimmer.'],
+ ['Slipstream','The 6502 mirrors a quarter of the tunnel four ways. Cycling the colours makes the walls rush past without redrawing the tunnel.'],
+ ['Double helix','Two sine waves steer each point. Four sets of screen addresses let the 6502 erase the oldest dots as new ones leave a trail.'],
+ ['Plasma','The 6502 rewrites eight palette registers every two scanlines. The same pattern in memory turns into waves of moving colour.'],
+ ['Midnight run','Six colours travel through the road markings, windows and reflections. The gaps between stripes grow towards the car to suggest speed.'],
+ ['Afterimage','The 6502 draws all twelve edges of a rotating cube. Each pixel holds four overlapping wireframes, one per bit, for the fading trails.'],
+ ['World tour','The checks rotate by changing the palette. The scrolling letters below use four vertical positions to follow a sine wave.']
+];
 let machine,demo=true,paused=false,tape=null,audioCtx,osc,volume,sound=false,noticeTimer;
 let held=new Map(),latched=new Set(),pointers=new Map(),pending=[],auto=[],delay=0,active=[],buttons={};
 const ctx=$('screen').getContext('2d',{alpha:false}),frame=ctx.createImageData(640,256),rgba=new Uint32Array(frame.data.buffer);
@@ -81,6 +90,45 @@ $('boot').onclick=async()=>{
  }catch(e){$('firmware').querySelector('.err').textContent=e.message}
 };
 $('demo').onclick=()=>boot(demoRoms(),true);
+function prismPanel(on){
+ for(const id of ['deckPanel','basicPanel','catalogueButton','rom'])$(id).hidden=on;
+ $('sceneCard').hidden=!on;
+ $('prism').textContent=on?'Exit PRISM':'Play PRISM';
+ $('prism').title=on?'Restore the previous session':'Play a seven-scene 6502 demo with animated patterns';
+ last=performance.now();debt=0
+}
+function togglePrism(){
+ if(prismSession){
+  clearKeys();
+  const state=prismSession;prismSession=null;
+  ({machine,demo,tape,loaded,savedSession,active,auto,delay}=state);
+  $('romName').textContent=state.name;$('return').hidden=!loaded;
+  $('speed').value=state.speed;sync();prismPanel(false);togglePause(state.paused);
+  if(location.hash==='#prism')history.replaceState(null,'',location.href.split('#')[0]);
+  return
+ }
+ const roms=prismRoms();
+ prismSession={machine,demo,tape,loaded,savedSession,active,auto,delay,paused,
+  speed:$('speed').value,name:$('romName').textContent};
+ clearKeys();savedSession=loaded=tape=null;demo=true;
+ machine=new Electron(roms.os,roms.basic);
+ for(let i=0;i<21;i++)machine.frame();
+ $('speed').value='1';$('romName').textContent='PRISM · Demo ROM';$('return').hidden=true;
+ prismPanel(true);togglePause(false)
+}
+$('prism').onclick=togglePrism;
+$('nextScene').onclick=()=>{
+ pending.push({keys:['Space'],life:4});sync();togglePause(false)
+};
+function showScene(){
+ const index=machine.ram[2],scene=prismScenes[index];
+ if(!scene)return;
+ change($('sceneNumber'),'Scene 0'+(index+1)+' / 07');
+ change($('sceneName'),scene[0]);change($('sceneInfo'),scene[1]);
+ change($('sceneTip'),sound?'Space to skip · Break to restart':'Switch on sound for the score');
+ const age=machine.ram[5]?0:machine.ram[6]+256*machine.ram[7];
+ $('sceneBar').firstElementChild.style.transform='scaleX('+Math.min(1,age/512)+')'
+}
 $('forget').onclick=()=>{try{localStorage.removeItem(cache);$('firmware').querySelector('.err').textContent='Saved ROMs cleared. The running machine is unchanged.'}catch{}};
 function breakKey(){
  auto=[];active=[];delay=0;machine.listing=null;machine.runAfterLoad=false;sync();machine.cpu.reset();togglePause(false)
@@ -233,7 +281,7 @@ function keyboard(ev,pressed){
 window.addEventListener('keydown',ev=>keyboard(ev,true));window.addEventListener('keyup',ev=>keyboard(ev,false));
 window.addEventListener('blur',()=>{held.clear();latched.clear();pointers.clear();pending=[];sync();if(volume)volume.gain.value=0});
 window.addEventListener('paste',ev=>{
- if(document.querySelector('dialog[open]')||requiresBasic())return;
+ if(prismSession||document.querySelector('dialog[open]')||requiresBasic())return;
  ev.preventDefault();try{queue(ev.clipboardData.getData('text/plain'))}catch(e){notice(e.message)}
 });
 document.addEventListener('click',ev=>{if(ev.target.closest('button'))ev.target.closest('button').blur()});
@@ -256,7 +304,8 @@ function refresh(){
  let playing=!!(tape&&!paused&&(machine.reg[7]&70)===64&&tape.pos<tape.duration);
  change($('mode'),'Mode '+machine.mode);
  change($('status'),machine.listing?'Loading '+Math.floor(100*machine.cursor/machine.listing.length)+'%':machine.cpu.stop?'CPU stopped':paused?'Paused':auto.length?'Typing · '+auto.length:playing?'Tape '+Math.floor(100*tape.pos/tape.duration)+'%':'Running');
- change($('hint'),loaded?loaded.item.hint:demo?'Space changes the colours and plays a note.':auto.length?'Typing listing · Escape cancels':'Paste a listing with ⌘V or Ctrl+V.');
+ if(prismSession)showScene();
+ change($('hint'),prismSession?'Space skips a scene. Exit PRISM returns to your previous session.':loaded?loaded.item.hint:demo?'Space changes the colours and plays a note.':auto.length?'Typing listing · Escape cancels':'Paste a listing with ⌘V or Ctrl+V.');
  $('led').classList.toggle('on',!!(machine.reg[7]&128));
  document.querySelector('.cass').classList.toggle('spinning',playing);
  const disc=!tape&&machine.disc;
@@ -294,4 +343,6 @@ try{
  const saved=localStorage.getItem(cache);if(!saved)throw Error();
  bootFiles(Uint8Array.from(atob(saved),k=>k.charCodeAt(0)),new Uint8Array())
 }catch{boot(demoRoms(),true)}
+function openPrismLink(){if(location.hash==='#prism'&&!prismSession)togglePrism()}
+window.addEventListener('hashchange',openPrismLink);openPrismLink();
 requestAnimationFrame(simulate);
