@@ -83,7 +83,7 @@ $('boot').onclick=async()=>{
 $('demo').onclick=()=>boot(demoRoms(),true);
 $('forget').onclick=()=>{try{localStorage.removeItem(cache);$('firmware').querySelector('.err').textContent='Saved ROMs cleared. The running machine is unchanged.'}catch{}};
 function breakKey(){
- auto=[];active=[];delay=0;machine.listing=null;sync();machine.cpu.reset();togglePause(false)
+ auto=[];active=[];delay=0;machine.listing=null;machine.runAfterLoad=false;sync();machine.cpu.reset();togglePause(false)
 }
 $('pause').onclick=()=>togglePause(!paused);$('reset').onclick=breakKey;
 $('audio').onclick=async()=>{
@@ -168,6 +168,7 @@ function nextFrame(){
  if(machine.listing){
   try{inputFrame(machine)}catch(e){machine.listing=null;notice(e.message);togglePause(true)}
  }else machine.frame()
+ if(machine.runAfterLoad&&tape&&tape.pos>0.8*tape.duration&&!(machine.reg[7]&64)){machine.runAfterLoad=false;queue('RUN\n');delay=35}
 }
 const keymap=[
  ['Esc',...'1234567890-','Left','Right','Break'],
@@ -239,7 +240,18 @@ document.addEventListener('click',ev=>{if(ev.target.closest('button'))ev.target.
 $('speed').onchange=()=>$('speed').blur();
 function stamp(ticks){const n=Math.floor(ticks/2e6);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function change(el,str){if(el.textContent!==str)el.textContent=str}
+let indexedTape;
 function refresh(){
+ if(indexedTape!==tape){
+  indexedTape=tape;
+  const picker=$('tapeParts');
+  picker.hidden=!loaded||!tape?.parts||tape.parts.length<2;
+  picker.replaceChildren();
+  if(!picker.hidden){
+   picker.add(new Option('Tape contents · Run from…','-1'));
+   tape.parts.forEach((part,i)=>picker.add(new Option((i+1)+' · '+part.label,i)))
+  }
+ }
  rgba.set(machine.pixels);ctx.putImageData(frame,0,0);
  let playing=!!(tape&&!paused&&(machine.reg[7]&70)===64&&tape.pos<tape.duration);
  change($('mode'),'Mode '+machine.mode);
@@ -247,7 +259,10 @@ function refresh(){
  change($('hint'),loaded?loaded.item.hint:demo?'Space changes the colours and plays a note.':auto.length?'Typing listing · Escape cancels':'Paste a listing with ⌘V or Ctrl+V.');
  $('led').classList.toggle('on',!!(machine.reg[7]&128));
  document.querySelector('.cass').classList.toggle('spinning',playing);
- change($('tapeName'),tape?tape.name:'No tape');change($('tapePos'),stamp(tape?.pos||0)+' / '+stamp(tape?.duration||0));
+ const disc=!tape&&machine.disc;
+ change($('mediaType'),disc?'Disc':'Cassette');change($('mediaFormat'),disc?(disc.adfs?'ADFS':'DFS'):'UEF');
+ change($('tapeName'),tape?tape.name:disc?disc.name:'No tape');
+ change($('tapePos'),disc?'Read-only':stamp(tape?.pos||0)+' / '+stamp(tape?.duration||0));
  $('rewind').disabled=!tape;$('tapeCommand').hidden=!tape;
  if(volume){
   const on=sound&&!paused&&!document.hidden&&!$('library').open&&(machine.reg[7]&6)===2;

@@ -6,50 +6,86 @@ const unpack64=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0));
 function report(text,err=false){
  $('libMsg').classList.toggle('err',err);$('libMsg').textContent=text
 }
+const pageSize=24;
+let libraryPage=0;
 function drawLibrary(){
- const q=$('search').value.trim().toLowerCase();
- const visible=catalogue.filter(i=>(category==='All'||i.kind+'s'===category||(category==='Classics'&&i.classic))&&
-  [i.title,i.by,i.file,i.kind,i.classic?'1980s classic':''].join(' ').toLowerCase().includes(q));
- $('collectionInfo').hidden=category!=='Classics';
- $('found').textContent=visible.length+' titles';
- let list=$('titles');list.replaceChildren();
- if(!visible.length)list.textContent='No matches. Try another title or author.';
- for(const item of visible){
+ const visible=libraryMatches(category,$('search').value.trim(),$('archiveFilter').value);
+ $('archiveFilter').hidden=category!=='Archive';
+ $('collectionInfo').hidden=!['Classics','Archive'].includes(category);
+ $('collectionInfo').textContent=category==='Archive'?'Stairway to Hell · Select a release and Run. Some games need specific hardware or loading instructions.':'Run uses your personal tape when available. Use software you have permission to play.';
+ $('found').textContent=visible.length+(visible.length===1?' title':' titles');
+ const pages=Math.ceil(visible.length/pageSize);
+ libraryPage=Math.max(0,Math.min(libraryPage,pages-1));
+ $('pager').hidden=pages<=1;
+ $('previousPage').disabled=libraryPage===0;
+ $('nextPage').disabled=libraryPage+1>=pages;
+ const picker=$('pageNumber');picker.replaceChildren();
+ for(let n=0;n<pages;n++){
+  const first=n*pageSize,last=Math.min(first+pageSize,visible.length)-1;
+  const range=visible[first].row.title.slice(0,4)+' – '+visible[last].row.title.slice(0,4);
+  picker.add(new Option((n+1)+' / '+pages+'    '+range,n))
+ }
+ picker.value=String(libraryPage);
+ const list=$('titles');list.replaceChildren();
+ if(!visible.length)list.textContent='No matches. Try another title or publisher.';
+ for(const {row,options} of visible.slice(libraryPage*pageSize,(libraryPage+1)*pageSize)){
   const entry=document.createElement('div');entry.className='entry';
-  const mark=document.createElement('div');mark.className='mark'+(item.classic?' classic':item.kind==='Game'?'':' app');
-  label(mark,item.kind==='Game'?'pad':'screen','');
+  const mark=document.createElement('div');mark.className='mark'+(row.classic?' classic':row.kind==='Game'?'':' app');
+  label(mark,row.kind==='Game'?'pad':'screen','');
   const info=document.createElement('div');info.className='detail';
-  const title=document.createElement('b');title.textContent=item.title;
-  const p=document.createElement('p');p.textContent=item.hint;
-  const credit=document.createElement('div');credit.className='credit';
-  if(item.source){
-   const a=document.createElement('a');a.href=item.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.by;credit.append(a)
-  }else credit.textContent=item.by;
-  const personal=ownTape(item);
-  credit.append(' · '+(item.file.endsWith('.uef')?'UEF tape':'BBC BASIC')+(personal?' · Local':cached(item)?' · Saved':''));
-  if(item.slot){
-   const replace=document.createElement('button');replace.className='personal';
-   replace.textContent=personal?'Change tape':'Use my tape';
-   replace.disabled=!!loadRequest;
-   replace.setAttribute('aria-label',replace.textContent+' for '+item.title);replace.onclick=()=>changeTape(item);credit.append(replace)
-  }
+  const title=document.createElement('b');title.textContent=row.title;
+  const p=document.createElement('p'),credit=document.createElement('div');credit.className='credit';
   info.append(title,p,credit);
   const button=document.createElement('button');label(button,'play','Run');
-  button.setAttribute('aria-label','Run '+item.title);button.disabled=!!loadRequest;
-  button.onclick=()=>loadProgram(item);
+  button.setAttribute('aria-label','Run '+row.title);button.disabled=!!loadRequest;
+  let item=archiveChoices.get(row);
+  if(!options.includes(item))item=options[0];
+  const update=()=>{
+   p.textContent=item.hint;p.hidden=!item.hint;
+   credit.replaceChildren();
+   const personal=ownTape(item);
+   const a=document.createElement('a');a.href=item.source;a.target='_blank';a.rel='noopener noreferrer';
+   a.textContent=options.length>1&&item.section?'Stairway to Hell':item.by;
+   credit.append(item.source?a:item.by);
+   const format=item.medium||(/\.uef$/i.test(item.file)?'UEF':'BBC BASIC');
+   if(options.length===1)credit.append(' · '+(format==='UEF'?'UEF tape':format)+(item.part?' · '+item.part:''));
+   credit.append(personal?' · Local':cached(item)?' · Saved':'');
+   if(item.slot){
+    const replace=document.createElement('button');replace.className='personal';
+    replace.textContent=personal?'Change tape':'Use my tape';replace.disabled=!!loadRequest;
+    replace.setAttribute('aria-label',replace.textContent+' for '+item.title);replace.onclick=()=>changeTape(item);credit.append(replace)
+   }
+  };
+  if(options.length>1){
+   const choose=document.createElement('select');choose.className='editions';
+   choose.setAttribute('aria-label','Edition or part for '+row.title);choose.disabled=!!loadRequest;
+   options.forEach((option,i)=>choose.add(new Option(option.edition,i)));
+   choose.value=String(options.indexOf(item));
+   choose.onchange=()=>{item=options[Number(choose.value)];archiveChoices.set(row,item);update()};
+   title.after(choose)
+  }
+  update();button.onclick=()=>loadProgram(item);
   entry.append(mark,info,button);list.append(entry)
  }
  $('sessionNote').textContent=loaded?'Starting another title replaces this one. Your original BASIC session stays available.':demo?'The first launch will ask you to load the Electron ROMs.':'Your current session is kept in memory until you return to BASIC or close this page.'
 }
+function browsePage(page){
+ libraryPage=page;drawLibrary();$('titles').scrollTop=0;
+ if(!loadRequest)report('')
+}
+$('archiveFilter').onchange=()=>browsePage(0);
+$('previousPage').onclick=()=>browsePage(libraryPage-1);
+$('nextPage').onclick=()=>browsePage(libraryPage+1);
+$('pageNumber').onchange=()=>browsePage(Number($('pageNumber').value));
 function tabChange(btn){
  category=btn.textContent.trim();
  for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(btn===b));
  $('import').hidden=category!=='URL or file';$('browse').hidden=!$('import').hidden;
  if(!loadRequest)report('');
- drawLibrary();$('titles').scrollTop=0
+ browsePage(0)
 }
 for(const b of $('tabs').children)b.onclick=()=>tabChange(b);
-$('search').oninput=()=>{drawLibrary();$('titles').scrollTop=0};
+$('search').oninput=()=>browsePage(0);
 $('catalogueButton').onclick=()=>{
  held.clear();latched.clear();pointers.clear();pending=[];sync();
  report('');drawLibrary();lib.showModal();refresh()
@@ -109,7 +145,7 @@ async function obtain(item,signal){
  return b
 }
 const inflate=(bytes,format)=>limited(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format)),16e6);
-async function unzipProgram(bytes){
+async function unzipProgram(bytes,item={}){
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
  let end=bytes.length-22;
  while(end>=Math.max(0,bytes.length-65557)&&u32(end)!==0x06054b50)end--;
@@ -118,10 +154,10 @@ async function unzipProgram(bytes){
  for(let j=0;j<u16(end+10);j++){
   if(u32(ptr)!==0x02014b50)throw Error('Invalid ZIP directory.');
   const name=new TextDecoder().decode(bytes.subarray(ptr+46,ptr+46+u16(ptr+28)));
-  if(/\.(uef(?:\.gz)?|bas|basic)$/i.test(name)&&!/(^|\/)(__MACOSX|\.)/.test(name))files.push({name,ptr});
+  if((!item.member||name===item.member)&&/\.(uef(?:\.gz)?|bas|basic|ssd|adf)$/i.test(name)&&!/(^|\/)(__MACOSX|\.)/.test(name))files.push({name,ptr});
   ptr+=46+u16(ptr+28)+u16(ptr+30)+u16(ptr+32)
  }
- if(files.length!==1)throw Error('Please extract the ZIP and open a single UEF or BASIC file.');
+ if(files.length!==1)throw Error('Please extract the ZIP and open one tape, disc or BASIC file.');
  const {name,ptr:p}=files[0],at=u32(p+42),start=at+30+u16(at+26)+u16(at+28);
  if(u16(p+8)&1||![0,8].includes(u16(p+10))||u32(at)!==0x04034b50||start+u32(p+20)>bytes.length)throw Error('Unsupported ZIP compression or encryption.');
  let b=bytes.subarray(start,start+u32(p+20));
@@ -142,18 +178,20 @@ function detectCommand(t){
 }
 async function prepareProgram(item,b,fast,command){
  let name=item.file;
- if(b[0]===80&&b[1]===75)({b,name}=await unzipProgram(b));
+ if(b[0]===80&&b[1]===75)({b,name}=await unzipProgram(b,item));
  if(b[0]===31&&b[1]===139)b=await inflate(b,'gzip');
+ if(/\.(ssd|adf)$/i.test(name))return {item,disc:gameDisc(b,name)};
  if(String.fromCharCode(...b.subarray(0,9))==='UEF File!'){
   const t=new Tape(b,name);
+  if(item.section)indexTape(t);
   if(command==='auto')command=detectCommand(t);
-  return {item,tape:fast?quickTape(t):t,command}
+  return {item,tape:fast?quickTape(t,item.timing):t,command}
  }
- if(/\.(?:uef|gz|ssd|dsd|adf|rom)$/i.test(name))throw Error('Expected a standard UEF tape or a text BASIC listing. Disk and ROM files cannot run here.');
+ if(/\.(?:uef|gz|ssd|dsd|adf|rom)$/i.test(name))throw Error('Expected a UEF cassette, SSD or ADF disc, or a BASIC listing.');
  return {item,lines:listingLines(b)}
 }
 function busy(on){
- for(const el of lib.querySelectorAll('.entry button,#openLink button,#pick,#clearCache'))el.disabled=on
+ for(const el of lib.querySelectorAll('.entry button,.entry select,#openLink button,#pick,#clearCache'))el.disabled=on
 }
 async function loadProgram(item,custom=false){
  if(loadRequest)return;
@@ -192,10 +230,13 @@ $('softwareFile').onchange=()=>{
 function startTitle(ready){
  if(!savedSession)savedSession={machine,tape,paused,auto:[...auto],active:[...active],delay,speed:$('speed').value};
  clearKeys();loaded=ready;
+ // A closed dialog restores focus to its opener, which can consume Space.
+ if(document.activeElement?.matches('button,select'))document.activeElement.blur();
  machine=new Electron(machine.os,machine.basic);
  machine.tape=tape=ready.tape||null;debt=0;last=performance.now();
- $('speed').value='1';$('return').hidden=false;$('romName').textContent=ready.item.title;
- if(tape)queue(ready.command+'\n');
+ $('speed').value='1';$('return').hidden=false;$('romName').textContent=[ready.item.title,ready.item.part].filter(Boolean).join(' · ');
+ if(ready.disc){mountDisc(machine,ready.disc);queue(ready.disc.commands.join('\n')+'\n')}
+ else if(tape){queue(ready.command+'\n');machine.runAfterLoad=ready.command==='*LOAD'}
  else{machine.cursor=0;machine.listing=ready.lines;togglePause(false)}
 }
 $('return').onclick=()=>{
@@ -203,4 +244,11 @@ $('return').onclick=()=>{
  clearKeys();machine=savedSession.machine;tape=savedSession.tape;$('speed').value=savedSession.speed;
  const wasPaused=savedSession.paused;auto=savedSession.auto;active=savedSession.active;delay=savedSession.delay;sync();savedSession=loaded=null;
  $('return').hidden=true;$('romName').textContent='Electron OS + BASIC';last=performance.now();debt=0;togglePause(wasPaused)
+};
+$('tapeParts').onchange=()=>{
+ const part=tape?.parts?.[Number($('tapeParts').value)];
+ if(!part||!loaded)return;
+ cueProgram(tape,part);
+ startTitle({...loaded,command:part.command});
+ $('tapeParts').value='-1'
 };

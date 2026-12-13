@@ -1,6 +1,8 @@
 // Accelerate data delivery while the OS still processes every byte.
-function quickTape(tape){
- for(const s of tape.seq)s.t=s.type==='bytes'?s.data.length*3600:Math.min(s.t,180000);
+function quickTape(tape,profile=0){
+ // Some loaders need more time to move each block or redraw a loading screen.
+ const [byteTicks,leadLimit]=[[3600,180000],[5800,460000],[8500,850000]][profile];
+ for(const s of tape.seq)s.t=s.type==='bytes'?s.data.length*byteTicks:Math.min(s.t,leadLimit);
  tape.duration=tape.seq.reduce((n,s)=>n+s.t,0);
  tape.fast=true;return tape
 }

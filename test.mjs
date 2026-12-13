@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-const source = ['cpu', 'hardware', 'tape', 'demo', 'fast', 'catalogue', 'classics']
+const source = ['cpu', 'hardware', 'tape', 'demo', 'fast', 'catalogue', 'classics', 'games', 'extras', 'archive', 'disc']
   .map(name => readFileSync(new URL('./src/' + name + '.js', import.meta.url), 'utf8')).join('\n');
 const { CPU, Electron, Tape, demoRoms, makeTape, catalogue, listingLines } = runInNewContext(
   source + '\n;({ CPU, Electron, Tape, demoRoms, makeTape, catalogue, listingLines })',
@@ -113,4 +113,74 @@ test('Electron classics launch online and prefer an attached tape when present',
     assert.equal(session.pending().command, '*RUN');
     assert.equal($('library').open, false, $('libMsg').textContent);
   }
+});
+
+const archive = runInNewContext(source +
+  '\n;({ sthGames, sthExtras, libraryMatches, gameDisc, mountDisc, indexTape, cueProgram, quickTape })',
+  { TextDecoder, TextEncoder, Uint8Array, DataView });
+
+test('every game ZIP and member is represented once in Archive', () => {
+  const items = archive.libraryMatches('Archive', '').flatMap(result => result.options);
+  assert.equal(archive.sthGames.length, 656);
+  assert.equal(archive.sthGames.reduce((n, row) => n + (row[4]?.length || 1), 0), 741);
+  const paths = new Set();
+  for (const [,, path, hash, members] of [...archive.sthGames, ...archive.sthExtras]) {
+    assert.ok(!paths.has(path));
+    paths.add(path);
+    assert.match(hash, /^[a-f0-9]{64}$/);
+    const releases = items.filter(item => item.hash === hash &&
+      decodeURI(item.url) === 'https://bbc.xania.org/archive/sth/electron/' + path);
+    assert.equal(releases.length, members?.length || 1, path);
+    for (const [name] of members || []) assert.ok(releases.some(item => item.member === name));
+  }
+  assert.equal(new Set(items.map(item => item.url)).size, paths.size);
+  assert.equal(items.filter(i => i.medium === 'DFS').length, 117);
+  assert.equal(items.filter(i => i.medium === 'ADFS').length, 20);
+});
+
+test('archive search, media selection and nonstandard startup commands', () => {
+  const matches = (query, filter) => archive.libraryMatches('Archive', query, filter).flatMap(i => i.options);
+  assert.equal(matches('Manic Mole')[0].member, 'TD1-ManicMole_BE.uef');
+  assert.equal(matches('football manager')[0].command, '*RUN');
+  assert.equal(matches('Stryker’s Run', 'DFS')[0].medium, 'DFS');
+  assert.equal(matches('Lazer Chess', 'ADFS').length, 1);
+  assert.equal(matches('Chuckie Egg', 'UEF')[0].slot, 'chuckie-egg');
+  assert.equal(matches('unknown-program-foo').length, 0);
+});
+
+test('cueing a second program keeps its leader and resets the cassette clock', () => {
+  const sample = Uint8Array.of(13,0,10,4,13,255);
+  const bytes = new Uint8Array([...makeTape(sample, 'ONE'), ...makeTape(sample, 'TWO').slice(12)]);
+  const t = archive.quickTape(new Tape(bytes, 'multi.uef'), 1);
+  archive.indexTape(t);
+  assert.equal(t.parts[1].label, 'TWO');
+  archive.cueProgram(t, t.parts[1]);
+  assert.equal(t.seq[t.index].type, 'tone');
+  assert.ok(t.pos > 0 && t.pos < t.duration);
+  t.rewind();
+  assert.equal(t.pos, 0);
+});
+
+test('boot a synthetic DFS disc, read its file through OSFILE and reject a bad extent', () => {
+  const bytes = Buffer.alloc(1024);
+  bytes[261] = 16;
+  bytes[262] = 48;
+  for (const [i, name, data] of [[8, '!BOOT', 'CHAIN"DEMO"\r'], [16, 'DEMO', 'HELLO']]) {
+    bytes.write(name.padEnd(7) + '$', i);
+    bytes[i+260] = data.length;
+    bytes[i+263] = i/8+1;
+    bytes.write(data, (i/8+1)*256);
+  }
+  const disc = archive.gameDisc(bytes, 'sample.ssd');
+  assert.equal(disc.commands[0], 'CHAIN"DEMO"');
+  const {os,basic} = demoRoms();
+  const e = new Electron(os,basic);
+  archive.mountDisc(e,disc);
+  e.ram.set([0,5,0,6], 0x400);
+  e.ram.set(Buffer.from('demo\r'), 0x500);
+  Object.assign(e.cpu, {pc:0xffdd, x:0, y:4, a:255});
+  e.cpu.step();
+  assert.equal(Buffer.from(e.ram.slice(0x600,0x605)).toString(), 'HELLO');
+  bytes[16+263] = 8;
+  assert.throws(() => archive.gameDisc(bytes, 'bad.ssd'));
 });

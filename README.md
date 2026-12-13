@@ -16,14 +16,20 @@ Open `dist/index.html` in a modern browser. The build runs offline checks first.
 
 - In the built-in demo, hold Space to change the palette and switch on sound to hear the note.
 - Choose **Start BASIC** and load Electron OS and BASIC II. At the prompt try `PRINT 6*7`.
-- Choose **Library** to run a program. **Back to BASIC** restores the suspended session. **URL or file** accepts HTTPS links, text listings, standard UEF tapes, gzipped tapes and ZIPs containing one program.
+- Choose **Library** to run a program. **Back to BASIC** restores the suspended session. **URL or file** accepts HTTPS links, text listings, SSD and ADF discs, standard UEF tapes, gzipped tapes and ZIPs containing one program.
 - In **Library → Classics**, choose **Run** for Chuckie Egg or Repton. These entries use the Stairway to Hell [Chuckie Egg](https://www.stairwaytohell.com/electron/c.html) and [Repton](https://www.stairwaytohell.com/electron/r.html) Electron cassettes via the [JSBeeb archive mirror](https://github.com/mattgodbolt/jsbeeb/blob/main/tools/README-sth-mirror.md). Press S then 1 in Chuckie Egg, or wait for the Space prompt in Repton.
 - **Use my tape** overrides the online edition with a personal tape in this browser. Choose **Change tape → Forget saved tape** to restore the online edition. Clearing downloads leaves personal tapes alone.
 - F12 sends Break, Tab sends Func and End sends Copy. Shift + Func toggles Caps Lock. The on-screen keyboard also works with touch.
 
 The demo and Strings sample are included. Acorn firmware and third-party games are external. Use software you have permission to run. The browser can fetch ROMs and catalogue entries on request and checks the published files against stored SHA-256 values. Local tapes stay in the browser. If a host blocks direct loading, use a local file.
 
-Timing, sound and raster effects are approximate. Special cassette loaders, OS-level cassette recording, disks and expansion hardware are unsupported. **Save UEF** exports a numbered BASIC program from &0E00.
+## Stairway to Hell
+
+**Library → Archive** groups 958 external ZIPs into 758 entries. Set the filter to **Games** for 600 titles and compilations. Search by title, publisher or program inside a collection, then select an edition and press **Run**. For example, searching for Manic Mole selects it within Triple Decker 1. **Tape contents** starts a fresh machine at a named file. Data blocks may require the original program.
+
+The [Electron archive](https://www.stairwaytohell.com/electron/homepage.html) is accessed through the [JSBeeb mirror](https://github.com/mattgodbolt/jsbeeb/blob/main/tools/README-sth-mirror.md). The main games index covers 656 ZIPs with 741 UEF files. The extra index includes educational and leisure software, cover tapes, 117 DFS discs and 20 ADFS discs. Alternate file exports, stand-alone data packs, utility collections and most non-game software are omitted. The static indexes hold metadata only. Each ZIP is fetched on demand and its digest checked before extraction.
+
+Compatibility varies. Timing, sound and raster effects are approximate. Try a different release or disable fast tape loading if necessary. Some tapes, including Sphinx Adventure, can report BASIC errors. SSD and old-map ADF support is read-only and handles common MOS file calls. Direct controller access, full expansion hardware and cassette recording through the OS are unsupported. **Save UEF** exports a numbered BASIC program from &0E00.
 
 ## Cloudflare Pages
 
@@ -44,6 +50,8 @@ With production deployments enabled, each push to the production branch triggers
 
 - `src/cpu.js` and `src/hardware.js` implement the processor and machine.
 - `src/tape.js` and `src/fast.js` implement cassette I/O and accelerated loading.
+- `src/disc.js` handles read-only disc images and MOS file calls.
+- `src/games.js`, `src/extras.js` and `src/archive.js` index and group archive releases.
 - `src/demo.js` generates the offline demo ROM.
 - `src/catalogue.js`, `src/classics.js` and `src/library.js` define and load software.
 - `src/page.html` and `src/ui.js` implement the interface.

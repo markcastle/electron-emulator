@@ -147,6 +147,20 @@ summary{cursor:pointer;margin:14px 0}
  .entry .classic{background:#453e2c;color:#f8d48f}
  @media(max-width:490px){.libshelf button{padding:6px 5px;font-size:12px}.libshelf{gap:1px}.libshelf svg{display:none}#found{letter-spacing:0;font-size:10px}.entry button{padding:7px 5px;font-size:12px}.entry button svg{display:none}}
  @media(max-width:350px){.libshelf{flex-wrap:wrap}}
+ #library{width:min(705px,96vw)}
+ #titles{max-height:clamp(140px,44svh,480px);overflow-anchor:none;overscroll-behavior:contain}
+ .entry .detail{overflow-wrap:anywhere}
+ .entry b{display:block}
+ #tapeName{max-width:100%;overflow-wrap:anywhere;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+ .editions,#tapeParts,#archiveFilter,#pageNumber{font-size:12px;border:1px solid #555e53;background:#202420;border-radius:6px;padding:5px 8px;height:31px;min-width:0;max-width:100%;font-weight:500}
+ .editions{margin:5px 0;display:block;color:#d3ecbf}
+ #tapeParts{width:100%}
+ #archiveFilter{max-width:34%;height:36px}
+ #pager{margin-top:8px}
+ #pager button{font-size:12px;padding:6px 10px;background:none;box-shadow:none}
+ #pageNumber{font-family:var(--mono);text-align:center;white-space:pre}
+ .libshelf{flex-wrap:wrap}
+ @media(max-width:510px){#library{padding:13px}.libshelf button{padding:6px 4px;font-size:12px}.libshelf{gap:1px}#library input[type=search]{font-size:13px;padding:8px}#archiveFilter{max-width:30%;padding:4px}#pager button{padding:6px;font-size:11px}.editions{width:100%}#titles{max-height:40svh}}
  </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
 <symbol id="acorn" viewBox="0 0 30 34"><path d="M3 21Q4 6 15 2Q26 6 27 21ZM3 23H27Q26 30 17 30L16 33H14L13 30Q4 30 3 23"/></symbol>
@@ -168,9 +182,10 @@ summary{cursor:pointer;margin:14px 0}
 <div class="spread"><button class="light" id="audio" data-icon="mute">Sound off</button><label>Speed &nbsp;<select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label></div>
 </section>
 <section>
-<div class="spread"><span class="label">Cassette</span><span class="label">UEF</span></div>
+<div class="spread"><span id="mediaType" class="label">Cassette</span><span id="mediaFormat" class="label">UEF</span></div>
 <div class="deck"><div class="cass"><div><i></i><i></i></div></div><div id="tapeInfo"><div id="tapeName">No tape</div><div id="tapePos">00:00 / 00:00</div></div></div>
 <div class="controls"><button id="load" data-icon="open">Insert tape</button><button id="rewind" disabled data-icon="rewind">Rewind</button></div>
+<select id="tapeParts" aria-label="Tape contents" hidden></select>
 <div class="controls" id="tapeCommand" hidden><button id="chain">CHAIN""</button><button id="star">*RUN</button><button id="eject" data-icon="eject" aria-label="Eject tape"></button></div>
 <input type="file" hidden id="tapeFile" accept=".uef,.gz">
 </section>
@@ -189,21 +204,22 @@ summary{cursor:pointer;margin:14px 0}
 <dialog id="library" aria-labelledby="libraryTitle">
 <div class="spread"><h2 id="libraryTitle">Software library</h2><button class="light close" aria-label="Close library" data-icon="close"></button></div>
 <div class="libshelf" id="tabs">
-<button aria-pressed="true">All</button><button aria-pressed="false">Classics</button><button aria-pressed="false">Games</button><button aria-pressed="false">Apps</button><button aria-pressed="false" data-icon="open">URL or file</button>
+<button aria-pressed="true">All</button><button aria-pressed="false">Classics</button><button aria-pressed="false">Games</button><button aria-pressed="false">Apps</button><button aria-pressed="false">Archive</button><button aria-pressed="false" data-icon="open">URL or file</button>
 </div>
 <div id="browse">
-<div class="spread"><input type="search" id="search" placeholder="Find a title or author" aria-label="Find a title or author" autofocus><span id="found" class="label"></span></div>
+<div class="spread"><input type="search" id="search" placeholder="Find a game, publisher or part" aria-label="Search software" autofocus><select id="archiveFilter" hidden aria-label="Filter archive"><option>All releases</option><option>Games</option><option>Learning &amp; leisure</option><option>Magazines</option><option>UEF</option><option>DFS</option><option>ADFS</option></select><span id="found" class="label"></span></div>
 <div id="collectionInfo" hidden>Run loads the online edition unless you’ve selected a personal tape. Use software you have permission to play.</div><div id="titles"></div>
+<div id="pager" class="spread" hidden><button id="previousPage" aria-label="Previous page">‹ Prev</button><select id="pageNumber" aria-label="Jump to page"></select><button id="nextPage" aria-label="Next page">Next ›</button></div>
 </div>
 <div id="import" hidden>
-<p>Use a direct HTTPS link to a UEF tape, plain BBC BASIC listing or ZIP containing one program. GitHub file links work too.</p>
+<p>Use a direct HTTPS link to a UEF tape, SSD or ADF disc, plain BBC BASIC listing or ZIP containing one program. GitHub file links work too.</p>
 <form id="openLink" class="row">
 <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://…" aria-label="Program URL" required>
 <button type="submit" data-icon="play">Load URL</button>
 </form>
 <p>Some sites block direct loading. Download the file from the source, then open it here.</p>
-<div class="row"><button id="pick" data-icon="open">Open local file</button><span class="label">UEF · GZ · BAS · ZIP</span></div>
-<input type="file" hidden id="softwareFile" accept=".uef,.gz,.bas,.basic,.txt,.zip">
+<div class="row"><button id="pick" data-icon="open">Open local file</button><span class="label">UEF · GZ · SSD · ADF · BAS · ZIP</span></div>
+<input type="file" hidden id="softwareFile" accept=".uef,.gz,.ssd,.adf,.bas,.basic,.txt,.zip">
 <p><label>Tape command &nbsp;<select id="command"><option value="auto">Auto</option><option>CHAIN""</option><option>*RUN</option><option>Insert only</option></select></label></p>
 <p>Browse more software at <a href="https://www.acornelectron.co.uk/c-library.html" target="_blank" rel="noopener noreferrer">Acorn Electron World</a> and <a href="https://github.com/bondandpollard/bbc-basic" target="_blank" rel="noopener noreferrer">the BBC BASIC archive</a>. Choose Electron-compatible tapes or listings you have permission to use.</p>
 </div>
@@ -256,15 +272,16 @@ RUN</textarea>
 <dialog id="guide">
 <div class="spread"><h2>Quick guide</h2><button class="light close" aria-label="Close" data-icon="close"></button></div>
 <p><b>Software library.</b> Pick a title and choose Run. On first launch you’ll need the Electron ROMs. Each title runs in a fresh machine. Back to BASIC restores the original machine, including its RAM and tape position. Switching titles replaces the current library program. Saving ROMs and downloaded catalogue titles depends on browser storage.</p>
+<p><b>Archive.</b> Browse the Stairway to Hell Electron collection. Search by game, publisher or part, or jump through the alphabet with the page selector. Choose a release or a side from the list under its title. Run fetches just that ZIP from the JSBeeb mirror. Try another edition or turn off fast loading if a loader stalls. Tape contents starts a fresh machine at a chosen file. Some files are data for the main game. Disc support covers common read-only filing calls. Some titles need additional hardware.</p>
 <p><b>Classics.</b> Choose Run to load a game. Chuckie Egg and Repton use the Stairway to Hell Electron tapes via the JSBeeb mirror. Choose Use my tape to play your own copy instead. To return to the online edition, choose Change tape and then Forget saved tape. Clear downloads affects online titles only. Use software you have permission to run.</p>
-<p><b>Other software.</b> Choose URL or file to load a tape or text listing. Auto selects CHAIN"" for a BASIC header or *RUN for machine code. If a loader fails, try the other command or uncheck fast loading. Fast mode shortens tape timings and accelerates the CPU while reading. BASIC listings use the ROM’s own tokeniser. Disk images and protected tape formats are unsupported.</p>
+<p><b>Other software.</b> Choose URL or file to load a tape, disc or text listing. Auto selects CHAIN"" for a BASIC header or *RUN for machine code. If a loader fails, try the other command or uncheck fast loading. Fast mode shortens tape timings and accelerates the CPU while reading. BASIC listings use the ROM’s own tokeniser. Disk images and protected tape formats are unsupported.</p>
 <p><b>First boot.</b> The colourful screen is a demo ROM. Hold Space to change colours. Switch on sound to hear the tone. Choose <b>Start BASIC</b> to load the original firmware.</p>
 <p><b>Try BASIC.</b> At the <code>&gt;</code> prompt, enter <code>PRINT 6*7</code> and press Return. Use <b>Type listing</b> for a graphics example or paste text directly with ⌘V or Ctrl+V.</p>
 <p><b>Keyboard.</b> Use your keyboard or press the keys on screen. Tab is Func, End is Copy, Backspace is Delete and F12 is Break. Tap an on-screen modifier to latch it for one key. Func plus a letter enters its BASIC keyword. Shift + Func toggles Caps Lock. Shift and Ctrl select the first and second symbols on the arrow keys.</p>
 <p><b>Tapes.</b> Insert a UEF, then choose <code>CHAIN""</code> for BASIC or <code>*RUN</code> for machine code at the prompt. The OS controls playback. Rewind before retrying. Save UEF exports the current numbered BASIC program from &amp;0E00.</p>
 <p><b>Reset.</b> Break restarts the OS. Ctrl + Break resets the system. Choosing a ROM starts with clean RAM. F11 or the expand button toggles full screen.</p>
 <details><summary>Hardware and compatibility</summary>
-<p>This emulates the 32 KB Electron with NMOS 6502, paged BASIC, keyboard matrix, ULA interrupts, modes 0–6, RAM contention and single-channel sound. Timing, audio and raster effects are approximate. Standard 1200 baud UEF playback supports raw and gzip files. Special loaders, cassette recording through the OS, expansion hardware and disks are outside this version.</p>
+<p>This emulates the 32 KB Electron with NMOS 6502, paged BASIC, keyboard matrix, ULA interrupts, modes 0–6, RAM contention and single-channel sound. Timing, audio and raster effects are approximate. Standard 1200 baud UEF playback supports raw and gzip files. Read-only SSD and ADF support uses common OS filing calls. Special loaders, recording through the OS and direct access to expansion hardware may fail.</p>
 <p>The offline demo is original machine code. Use a genuine Electron OS image for BBC BASIC. If your browser cannot remember files opened locally, load the ROMs again next time.</p>
 <p>Hardware references include the <a target="_blank" rel="noopener" href="https://chrisacorns.computinghistory.org.uk/docs/Acorn/Manuals/Acorn_ElectronSM.pdf">Electron Service Manual</a> and <a target="_blank" rel="noopener" href="https://github.com/mamedev/mame/blob/master/src/mame/acorn/electron_ula.cpp">MAME’s ULA reference</a>. The CPU was checked with <a target="_blank" rel="noopener" href="https://github.com/Klaus2m5/6502_65C02_functional_tests">Klaus Dormann’s functional test</a>.</p>
 </details>

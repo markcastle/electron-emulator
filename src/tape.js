@@ -9,8 +9,9 @@ class Tape {
    if(!Number.isFinite(t)||t<0)throw Error('Invalid UEF timing.');
    if(t>0){this.seq.push({type,t,data});this.duration+=t}
   };
-  const tone=n=>add('tone',n*2e6/2400);
-  const data=b=>add('bytes',b.length*2e7/1200,b);
+  let frequency=1200;
+  const tone=n=>add('tone',n*1e6/frequency);
+  const data=(b,bits=10)=>add('bytes',b.length*bits*2e6/frequency,b);
   let count=0;
   for(let i=12;i<bytes.length;){
    if(bytes.length-i<6&&bytes.subarray(i).every(v=>v===0))break;
@@ -20,13 +21,24 @@ class Tape {
    switch(id){
     case 0x100:data(bytes.subarray(i,i+n));break;
     case 0x104:
-     if(n<3||bytes[i]!==8||bytes[i+1]!==78||bytes[i+2]!==1)throw Error('This tape uses nonstandard serial framing.');
-     data(bytes.subarray(i+3,i+n));break;
+     if(n<3||bytes[i]!==8||bytes[i+1]!==78||![1,2].includes(bytes[i+2]))throw Error('This tape uses nonstandard serial framing.');
+     data(bytes.subarray(i+3,i+n),9+bytes[i+2]);break;
     case 0x110:tone(word);break;
     case 0x111:tone(word);data([85]);tone(d.getUint16(i+2,true));break;
-    case 0x112:add('gap',word*2e6/2400);break;
+    case 0x112:add('gap',word*1e6/frequency);break;
     case 0x116:add('gap',d.getFloat32(i,true)*2e6);break;
-    case 0x113:if(d.getFloat32(i,true)!==1200)throw Error('Requires a 1200 Hz base frequency.');break;
+    case 0x113:
+     frequency=n===4?d.getFloat32(i,true):0;
+     if(!(frequency>=900&&frequency<=1600))throw Error('Unsupported UEF base frequency.');
+     break;
+    case 0x114:{
+     // Preserve the duration of recorded non-serial pulses between data blocks.
+     const cycles=word+65536*bytes[i+2];
+     if(n<5||cycles>8*(n-5))throw Error('Truncated UEF cycle data.');
+     let ticks=0;
+     for(let j=0;j<cycles;j++)ticks+=bytes[i+5+(j>>3)]&(128>>(j&7))?1:2;
+     add('gap',ticks*1e6/frequency);break
+    }
     case 0x117:if(word!==1200)throw Error('Only 1200 baud playback is supported.');break;
     case 0x115:break;
     default:if(id>=256&&id<512)throw Error('Unsupported UEF chunk &'+id.toString(16));
@@ -73,4 +85,26 @@ function basicProgram(e){
   let length=e.ram[p+3];if(!(length>=4))break;p+=length
  }
  throw Error('No BASIC program found at &0E00. Enter numbered lines first.')
+}
+
+// Tape indexes are derived from the received Acorn block headers. Keep the
+// leader for each program so the OS can still synchronise after a cue.
+function indexTape(t){
+ t.parts=[];
+ for(let j=0;j<t.seq.length;j++){
+  const seg=t.seq[j];
+  if(seg.type!=='bytes'||seg.data[0]!==42)continue;
+  const k=seg.data.indexOf(0,1),b=seg.data;
+  if(k<2||k>11||b.length<=k+20||b[k+9]||b[k+10])continue;
+  const label=String.fromCharCode(...b.slice(1,k)).replace(/[^ -~]/g,'').trim();
+  if(!label)continue;
+  let start=j;
+  while(start>0&&t.seq[start-1].type!=='bytes')start--;
+  t.parts.push({label,start,command:b[k+20]===13?'CHAIN""':'*RUN'})
+ }
+}
+function cueProgram(t,part){
+ t.rewind();
+ t.index=part.start;
+ for(let i=0;i<t.index;i++)t.pos+=t.seq[i].t
 }
